@@ -1,0 +1,84 @@
+x-executor: &executor
+  build: .
+  restart: unless-stopped
+  command: java -cp app.jar ru.redmopag.overhaul.Executor
+  environment: &executor-env
+    RABBIT_HOST: rabbitmq
+    TZ: Europe/Moscow
+  depends_on:
+    rabbitmq: { condition: service_healthy }
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # management UI (guest/guest)
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq # durable-очереди и persistent-сообщения переживают down/up
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  initiator:
+    build: .
+    restart: unless-stopped
+    environment:
+      RABBIT_HOST: rabbitmq
+      TZ: Europe/Moscow
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  gateway:
+    build: .
+    restart: unless-stopped
+    command: java -cp app.jar ru.redmopag.overhaul.Gateway
+    environment:
+      RABBIT_HOST: rabbitmq
+      TZ: Europe/Moscow
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  drilling:
+    <<: *executor
+    environment:
+      <<: *executor-env
+      WORK_TYPE: drilling
+
+  electrical:
+    <<: *executor
+    environment:
+      <<: *executor-env
+      WORK_TYPE: electrical
+
+  logistics:
+    <<: *executor
+    environment:
+      <<: *executor-env
+      WORK_TYPE: logistics
+
+  aggregator:
+    build: .
+    restart: unless-stopped
+    command: java -cp app.jar ru.redmopag.overhaul.Aggregator
+    environment:
+      RABBIT_HOST: rabbitmq
+      TZ: Europe/Moscow
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  dlq-monitor:
+    build: .
+    restart: unless-stopped
+    command: java -cp app.jar ru.redmopag.overhaul.DlqMonitor
+    environment:
+      RABBIT_HOST: rabbitmq
+      TZ: Europe/Moscow
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+volumes:
+  rabbitmq-data:
