@@ -1,0 +1,52 @@
+x-brigade: &brigade
+  build: .
+  restart: unless-stopped
+  command: java -cp app.jar ru.redmopag.dispatcher.Brigade
+  environment: &brigade-env
+    RABBIT_HOST: rabbitmq
+  depends_on:
+    rabbitmq: { condition: service_healthy }
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # management UI (guest/guest)
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq # durable-очереди и persistent-сообщения переживают down/up
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  dispatcher:
+    build: .
+    restart: unless-stopped
+    environment:
+      RABBIT_HOST: rabbitmq
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  brigade-1:
+    <<: *brigade
+    environment:
+      <<: *brigade-env
+      BRIGADE_NAME: "Бригада-1"
+
+  brigade-2:
+    <<: *brigade
+    environment:
+      <<: *brigade-env
+      BRIGADE_NAME: "Бригада-2"
+
+  brigade-3:
+    <<: *brigade
+    environment:
+      <<: *brigade-env
+      BRIGADE_NAME: "Бригада-3"
+
+volumes:
+  rabbitmq-data:
