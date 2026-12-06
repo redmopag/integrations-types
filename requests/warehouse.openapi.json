@@ -1,0 +1,56 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Warehouse API",
+    "description": "Контракт внешнего склада (зафиксирован по заданию, практика 3). Клиент сервиса заявок обязан соблюдать его: GET читает свободный остаток, запчасти не резервируются.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    { "url": "http://warehouse:8081" }
+  ],
+  "paths": {
+    "/v1/parts/{sku}/availability": {
+      "get": {
+        "summary": "Проверить наличие запчастей",
+        "description": "Читает свободный остаток по артикулу. Запчасти не резервируются, запрос идемпотентен и безопасен для повтора.",
+        "parameters": [
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "pattern": "[A-Za-z0-9._-]+" },
+            "example": "P-42"
+          },
+          {
+            "name": "quantity",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1 },
+            "example": 3
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Запрошенное количество. available=true - запчастей достаточно, available=false - артикул известен, но запчастей не хватает.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["sku", "quantity", "available"],
+                  "properties": {
+                    "sku": { "type": "string", "example": "P-42" },
+                    "quantity": { "type": "integer", "example": 3 },
+                    "available": { "type": "boolean", "example": true }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Некорректный запрос (например, quantity < 1)." },
+          "404": { "description": "Неизвестный артикул." },
+          "503": { "description": "Склад временно недоступен; без ответа склада наличие остаётся неизвестным." }
+        }
+      }
+    }
+  }
+}
