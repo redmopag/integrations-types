@@ -13,6 +13,7 @@
         <module>dispatcher</module>
         <module>trading</module>
         <module>overhaul</module>
+        <module>requests</module>
     </modules>
 
     <properties>

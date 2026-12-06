@@ -1,0 +1,43 @@
+services:
+  requests:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # --- настройки клиента склада ---
+      WAREHOUSE_BASE_URL: http://warehouse:8081   # базовый адрес склада
+      WAREHOUSE_CONNECT_TIMEOUT_MS: "1000"        # таймаут установки соединения
+      WAREHOUSE_REQUEST_TIMEOUT_MS: "2000"        # таймаут одной попытки
+      WAREHOUSE_RETRY_ATTEMPTS: "2"               # попыток на проверку (бюджет ожидания ~5 с)
+      WAREHOUSE_RETRY_BACKOFF_MS: "300"           # база паузы между попытками (x2 + разброс)
+      WAREHOUSE_BREAKER_FAILURES: "5"             # неудач подряд до размыкания цепи
+      WAREHOUSE_BREAKER_OPEN_MS: "30000"          # пауза в состоянии Open до пробного вызова
+      WAREHOUSE_BULKHEAD: "10"                    # одновременных вызовов склада (слоты)
+      WAREHOUSE_BULKHEAD_WAIT_MS: "1000"          # сколько ждать свободный слот
+      CHECK_RATE_LIMIT_PER_SEC: "10"              # разрешений/с на ручке проверки
+      TZ: Europe/Moscow
+    depends_on:
+      - warehouse
+
+  # имитатор внешнего склада: контракт warehouse.openapi.json + управляемые сбои
+  warehouse:
+    build: .
+    restart: unless-stopped
+    command: java -cp app.jar ru.redmopag.requests.stub.WarehouseStub
+    ports:
+      - "8081:8081"
+    environment:
+      WAREHOUSE_MODE: ok        # ok | slow | down | flaky (переключается на ходу через /control)
+      TZ: Europe/Moscow
+
+  client:
+    build: .
+    restart: unless-stopped
+    command: java -cp app.jar ru.redmopag.requests.demo.DemoClient
+    environment:
+      REQUESTS_URL: http://requests:8080
+      CHECK_CONCURRENCY: "5"    # параллельных проверок в каждой пачке
+      TZ: Europe/Moscow
+    depends_on:
+      - requests
